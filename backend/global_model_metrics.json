@@ -1,0 +1,198 @@
+{
+  "model_name": "Global Airfare Regressor v1.0",
+  "algorithm": "HistGradientBoostingRegressor",
+  "dataset_records": 50000,
+  "train_records": 40000,
+  "test_records": 10000,
+  "r2_score": 0.9898,
+  "r2_percentage": "98.98%",
+  "mae": 3097.32,
+  "rmse": 5338.17,
+  "features": [
+    "airline",
+    "origin_code",
+    "destination_code",
+    "source_city",
+    "destination_city",
+    "departure_time",
+    "arrival_time",
+    "stops",
+    "class",
+    "duration",
+    "days_left",
+    "distance_km"
+  ],
+  "supported_lead_time": "1 to 180 days",
+  "supported_routes_count": 19,
+  "supported_routes": [
+    {
+      "origin_code": "JFK",
+      "origin_city": "New York",
+      "dest_code": "LHR",
+      "dest_city": "London",
+      "route": "JFK \u2192 LHR",
+      "route_label": "New York (JFK) to London (LHR)"
+    },
+    {
+      "origin_code": "LHR",
+      "origin_city": "London",
+      "dest_code": "JFK",
+      "dest_city": "New York",
+      "route": "LHR \u2192 JFK",
+      "route_label": "London (LHR) to New York (JFK)"
+    },
+    {
+      "origin_code": "EWR",
+      "origin_city": "New York",
+      "dest_code": "LHR",
+      "dest_city": "London",
+      "route": "EWR \u2192 LHR",
+      "route_label": "New York (EWR) to London (LHR)"
+    },
+    {
+      "origin_code": "JFK",
+      "origin_city": "New York",
+      "dest_code": "CDG",
+      "dest_city": "Paris",
+      "route": "JFK \u2192 CDG",
+      "route_label": "New York (JFK) to Paris (CDG)"
+    },
+    {
+      "origin_code": "LHR",
+      "origin_city": "London",
+      "dest_code": "BOM",
+      "dest_city": "Mumbai",
+      "route": "LHR \u2192 BOM",
+      "route_label": "London (LHR) to Mumbai (BOM)"
+    },
+    {
+      "origin_code": "BOM",
+      "origin_city": "Mumbai",
+      "dest_code": "LHR",
+      "dest_city": "London",
+      "route": "BOM \u2192 LHR",
+      "route_label": "Mumbai (BOM) to London (LHR)"
+    },
+    {
+      "origin_code": "LHR",
+      "origin_city": "London",
+      "dest_code": "DEL",
+      "dest_city": "Delhi",
+      "route": "LHR \u2192 DEL",
+      "route_label": "London (LHR) to Delhi (DEL)"
+    },
+    {
+      "origin_code": "FRA",
+      "origin_city": "Frankfurt",
+      "dest_code": "DEL",
+      "dest_city": "Delhi",
+      "route": "FRA \u2192 DEL",
+      "route_label": "Frankfurt (FRA) to Delhi (DEL)"
+    },
+    {
+      "origin_code": "CDG",
+      "origin_city": "Paris",
+      "dest_code": "BOM",
+      "dest_city": "Mumbai",
+      "route": "CDG \u2192 BOM",
+      "route_label": "Paris (CDG) to Mumbai (BOM)"
+    },
+    {
+      "origin_code": "DXB",
+      "origin_city": "Dubai",
+      "dest_code": "SIN",
+      "dest_city": "Singapore",
+      "route": "DXB \u2192 SIN",
+      "route_label": "Dubai (DXB) to Singapore (SIN)"
+    },
+    {
+      "origin_code": "SIN",
+      "origin_city": "Singapore",
+      "dest_code": "DXB",
+      "dest_city": "Dubai",
+      "route": "SIN \u2192 DXB",
+      "route_label": "Singapore (SIN) to Dubai (DXB)"
+    },
+    {
+      "origin_code": "DXB",
+      "origin_city": "Dubai",
+      "dest_code": "BOM",
+      "dest_city": "Mumbai",
+      "route": "DXB \u2192 BOM",
+      "route_label": "Dubai (DXB) to Mumbai (BOM)"
+    },
+    {
+      "origin_code": "DEL",
+      "origin_city": "Delhi",
+      "dest_code": "DXB",
+      "dest_city": "Dubai",
+      "route": "DEL \u2192 DXB",
+      "route_label": "Delhi (DEL) to Dubai (DXB)"
+    },
+    {
+      "origin_code": "LHR",
+      "origin_city": "London",
+      "dest_code": "DXB",
+      "dest_city": "Dubai",
+      "route": "LHR \u2192 DXB",
+      "route_label": "London (LHR) to Dubai (DXB)"
+    },
+    {
+      "origin_code": "SIN",
+      "origin_city": "Singapore",
+      "dest_code": "SYD",
+      "dest_city": "Sydney",
+      "route": "SIN \u2192 SYD",
+      "route_label": "Singapore (SIN) to Sydney (SYD)"
+    },
+    {
+      "origin_code": "SYD",
+      "origin_city": "Sydney",
+      "dest_code": "SIN",
+      "dest_city": "Singapore",
+      "route": "SYD \u2192 SIN",
+      "route_label": "Sydney (SYD) to Singapore (SIN)"
+    },
+    {
+      "origin_code": "SIN",
+      "origin_city": "Singapore",
+      "dest_code": "HND",
+      "dest_city": "Tokyo",
+      "route": "SIN \u2192 HND",
+      "route_label": "Singapore (SIN) to Tokyo (HND)"
+    },
+    {
+      "origin_code": "HND",
+      "origin_city": "Tokyo",
+      "dest_code": "SFO",
+      "dest_city": "San Francisco",
+      "route": "HND \u2192 SFO",
+      "route_label": "Tokyo (HND) to San Francisco (SFO)"
+    },
+    {
+      "origin_code": "DEL",
+      "origin_city": "Delhi",
+      "dest_code": "BOM",
+      "dest_city": "Mumbai",
+      "route": "DEL \u2192 BOM",
+      "route_label": "Delhi (DEL) to Mumbai (BOM)"
+    }
+  ],
+  "comparison_benchmark": {
+    "HistGradientBoostingRegressor": {
+      "r2_score": 0.9898,
+      "mae": 3097.32,
+      "rmse": 5338.17
+    },
+    "RandomForestRegressor": {
+      "r2_score": 0.9834,
+      "mae": 3704.6,
+      "rmse": 6803.12
+    },
+    "RidgeRegression": {
+      "r2_score": 0.1725,
+      "mae": 34509.08,
+      "rmse": 48056.0
+    }
+  }
+}

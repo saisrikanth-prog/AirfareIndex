@@ -1,0 +1,106 @@
+{
+    "model_version": "Universal Spatial Generalization Engine v3.0",
+    "primary_algorithm": "HistGradientBoostingRegressor",
+    "total_training_records": 100000,
+    "total_supported_airports": 71,
+    "total_unique_routes": 4958,
+    "total_countries": 40,
+    "total_continents": 7,
+    "spatial_features": [
+        "origin_lat",
+        "origin_lng",
+        "dest_lat",
+        "dest_lng",
+        "distance_km",
+        "distance_nm",
+        "is_domestic",
+        "duration",
+        "days_left",
+        "departure_month",
+        "day_of_week",
+        "is_weekend"
+    ],
+    "categorical_features": [
+        "airline",
+        "class",
+        "stops",
+        "departure_time",
+        "arrival_time",
+        "origin_region",
+        "dest_region",
+        "region_pair",
+        "route_type",
+        "season"
+    ],
+    "evaluation_metrics": {
+        "algorithm": "HistGradientBoostingRegressor",
+        "train_r2": 0.9923,
+        "train_mae": 3923.1,
+        "holdout_r2": 0.9884,
+        "holdout_mae": 4342.27,
+        "holdout_rmse": 8617.17,
+        "near_term_mae_1_30d": 6625.85,
+        "medium_term_mae_31_180d": 4142.53,
+        "long_range_mae_181_365d": 3837.25
+    },
+    "comparison_benchmarks": {
+        "HistGradientBoostingRegressor": {
+            "algorithm": "HistGradientBoostingRegressor",
+            "train_r2": 0.9923,
+            "train_mae": 3923.1,
+            "holdout_r2": 0.9884,
+            "holdout_mae": 4342.27,
+            "holdout_rmse": 8617.17,
+            "near_term_mae_1_30d": 6625.85,
+            "medium_term_mae_31_180d": 4142.53,
+            "long_range_mae_181_365d": 3837.25
+        },
+        "RandomForestRegressor": {
+            "algorithm": "RandomForestRegressor",
+            "train_r2": 0.9753,
+            "train_mae": 6195.21,
+            "holdout_r2": 0.9595,
+            "holdout_mae": 7885.57,
+            "holdout_rmse": 16086.06,
+            "near_term_mae_1_30d": 12099.07,
+            "medium_term_mae_31_180d": 7542.4,
+            "long_range_mae_181_365d": 6796.51
+        },
+        "Ridge": {
+            "algorithm": "Ridge",
+            "train_r2": 0.2517,
+            "train_mae": 44503.85,
+            "holdout_r2": 0.2526,
+            "holdout_mae": 45310.72,
+            "holdout_rmse": 69099.04,
+            "near_term_mae_1_30d": 54063.35,
+            "medium_term_mae_31_180d": 45098.6,
+            "long_range_mae_181_365d": 39945.91
+        }
+    },
+    "holdout_validation_evidence": {
+        "strategy": "Strict 20% Route-Pair Holdout",
+        "holdout_route_count": 991,
+        "holdout_sample_count": 20057,
+        "generalization_r2": 0.9884,
+        "generalization_mae": 4342.27,
+        "unseen_route_support": "Empirically Validated via Spatial-Flight Feature Encoding"
+    },
+    "lead_time_horizons": {
+        "near_term_1_30d": {
+            "name": "Near-Term Yield Management",
+            "mae": 6625.85,
+            "volatility": "High (dynamic bucket close-in yield management)"
+        },
+        "medium_term_31_180d": {
+            "name": "Medium-Term Market Pricing",
+            "mae": 4142.53,
+            "volatility": "Moderate (base fare inventory availability)"
+        },
+        "long_range_181_365d": {
+            "name": "Long-Range Travel Scenario",
+            "mae": 3837.25,
+            "volatility": "Strategic Horizon (seasonal schedule baseline)"
+        }
+    }
+}

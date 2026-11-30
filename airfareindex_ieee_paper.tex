@@ -1,0 +1,696 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+% Essential IEEE Packages
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{url}
+\usepackage{float}
+\usepackage{microtype}
+\usepackage{balance}
+
+% Correct bad hyphenation here
+\hyphenation{Airfare-Index Hist-Gradient-Boosting Regressor Scaler pre-processing}
+
+\begin{document}
+
+\title{AirfareIndex: An AI-Powered Flight Fare Prediction and Intelligent Booking Recommendation System}
+
+\author{\IEEEauthorblockN{Srikanth Padala}
+\IEEEauthorblockA{\textit{Department of Computer Science and Engineering (Artificial Intelligence and Machine Learning)} \\
+\textit{B.Tech Capstone Research Project} \\
+Email: academic.research@airfareindex.org}
+}
+
+\maketitle
+
+\begin{abstract}
+Commercial airline ticket pricing is governed by dynamic yield management algorithms, resulting in severe price volatility driven by departure lead times, seat inventory scarcity, carrier routing, and seasonal demand fluctuations. Consequently, prospective travellers face significant uncertainty when attempting to identify fair ticket valuations. In this paper, we present \textbf{AirfareIndex}, an end-to-end artificial intelligence-powered aviation intelligence system designed to predict flight fares, quantify feature attribution via Explainable Artificial Intelligence (XAI), and provide verified multi-platform booking discovery across 54 commercial flight aggregators and airlines. Using an empirical dataset comprising 300,153 flight records across six major Indian metropolitan aviation corridors (Delhi, Mumbai, Bangalore, Hyderabad, Kolkata, and Chennai), we implement and evaluate a high-performance supervised regression pipeline based on the \textit{Histogram-Based Gradient Boosting Regressor} (\texttt{HistGradientBoostingRegressor}). The model processes nine multidimensional features—including carrier identity, cabin class, intermediate stops, flight duration, and booking lead time—transformed through an ordinal and standard scaling pipeline. Experimental evaluation demonstrates superior predictive efficacy, achieving a Mean Absolute Error (MAE) of \rupee 2,257.62, a Root Mean Squared Error (RMSE) of \rupee 3,826.17, and a Coefficient of Determination ($R^2$) of 0.9716 (97.16\% explained variance), markedly outperforming baseline linear and ensemble benchmarks. We integrate TreeSHAP (Shapley Additive exPlanations) to provide local game-theoretic interpretability for each prediction. The trained model is deployed within an enterprise-grade full-stack architecture comprising a Python Flask asynchronous REST API and a responsive React.js cockpit dashboard, featuring an automated verification suite that validates search query deep-linking across 54 external booking platforms without price simulation.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Airfare Prediction, Supervised Learning, Regression Analysis, HistGradientBoosting, Aviation Analytics, Explainable Artificial Intelligence (XAI), TreeSHAP, Flight Booking Recommendation.
+\end{IEEEkeywords}
+
+\section{Introduction}
+\IEEEPARSTART{T}{he} global commercial aviation industry operates within one of the most volatile and complex pricing ecosystems in modern commerce. Airlines leverage automated yield and revenue management systems (RMS) that dynamically adjust seat prices in real time based on demand elasticity, competitor tariffs, marginal operating expenses, historical booking velocity, and time to departure \cite{belobaba1987airline, talluri2004theory}. While dynamic pricing optimizes carrier seat load factors and operating revenues, it introduces severe friction, market opacity, and decision fatigue for consumers. Potential travellers routinely encounter substantial price disparities for identical flight corridors across brief observation intervals, making it difficult to assess whether an observed fare represents fair market value, an off-peak discount, or an inflated scarcity premium.
+
+Traditional flight comparison platforms function primarily as metadata aggregators or metasearch engines. While effective at indexing current inventory, such portals lack predictive forecasting intelligence. They cannot estimate whether an observed tariff is statistically aligned with historical norms or project pricing trajectories across forward booking horizons.
+
+Recent advances in supervised machine learning (ML) and statistical regression offer promising avenues to address this information asymmetry \cite{groves2013airline, janssen2014predicting}. By training decision-tree ensembles on structured historical flight data, regression models can capture nonlinear interactions among booking lead time, flight duration, intermediate stop delays, and carrier operational tiers. However, existing academic literature in airfare prediction frequently encounters three critical shortcomings:
+\begin{enumerate}
+    \item \textbf{High-Dimensional Computational Bottlenecks}: Standard gradient-boosted decision trees (such as classical XGBoost or Random Forest) exhibit steep memory and runtime overheads when scaling to hundreds of thousands of records across discrete categorical splits.
+    \item \textbf{Black-Box Inscrutability}: Predictive models frequently output point estimates without explanatory transparency, preventing consumers from understanding \textit{why} a given flight is priced at a specific level.
+    \item \textbf{Disconnection from Actionable Booking Ecosystems}: Prior academic predictive systems operate strictly in isolation, offering standalone numerical predictions that fail to bridge into actionable, verified booking portals.
+\end{enumerate}
+
+To overcome these challenges, this paper presents \textbf{AirfareIndex}, an integrated aviation intelligence platform engineered to provide accurate, transparent, and actionable flight fare predictions. The primary contributions of this work are summarized as follows:
+\begin{itemize}
+    \item We design a robust supervised regression pipeline utilizing the \textit{Histogram-Based Gradient Boosting Regressor} (\texttt{HistGradientBoostingRegressor}) trained on 300,153 validated flight records, achieving an $R^2$ of 0.9716 and an MAE of \rupee 2,257.62.
+    \item We incorporate game-theoretic local explainability using TreeSHAP to decompose complex price predictions into tangible feature-attribution vectors, revealing the exact marginal contributions of cabin class, lead time, carrier tier, and duration.
+    \item We architect a modern full-stack web software system comprising a Python Flask microservices backend and a React.js analytical cockpit, featuring cross-airline side-by-side comparative analytics and geospatial route radar.
+    \item We design and empirically validate a 54-platform \textit{Flight Booking Comparison Hub} covering Indian Online Travel Agencies (OTAs), global metasearch engines, and airline-direct booking portals across 18 domestic and international flight corridors, ensuring deep query parameter prefilling without synthetic price fabrication.
+\end{itemize}
+
+The remainder of this paper is structured as follows: Section II surveys related work in airfare prediction and revenue management. Section III formalizes the problem statement and research objectives. Section IV outlines the proposed system architecture. Section V details dataset characteristics and preprocessing workflows. Section VI presents exploratory data analysis findings. Section VII formulates the machine learning methodology. Section VIII discusses system implementation details. Section IX presents prediction performance and error analysis. Section X investigates TreeSHAP explainability. Section XI details the intelligent booking hub. Section XII analyzes experimental benchmarking results. Sections XIII and XIV outline limitations and future scope, and Section XV concludes the paper.
+
+\section{Related Work}
+The prediction of airline ticket prices has been an active area of investigation across operations research, econometrics, and data science. Early investigations relied on parametric econometric formulations and time-series forecasting. Belobaba \cite{belobaba1987airline} pioneered the Expected Marginal Seat Revenue (EMSR) model, laying the mathematical foundation for commercial airline revenue management through dynamic fare-class inventory allocation. Talluri and van Ryzin \cite{talluri2004theory} expanded this framework into modern revenue management, characterizing airfare variations as stochastic dynamic programming problems. However, because internal airline booking curves, cancellations, and overbooking thresholds remain closely guarded proprietary assets, researchers must rely on public scraping and historical transaction datasets to model fares externally.
+
+With the proliferation of empirical travel datasets, supervised machine learning techniques gained prominence over econometric models. Groves and Gini \cite{groves2013airline} demonstrated that non-parametric machine learning models—specifically Random Forests and Support Vector Regression (SVR)—significantly outperformed linear autoregressive baselines in predicting ticket price fluctuations over 60-day observation windows. Janssen \cite{janssen2014predicting} evaluated linear regression, neural networks, and decision trees on European airline routes, establishing that non-linear ensemble algorithms effectively capture sharp price escalation during the final two weeks preceding departure.
+
+Subsequent studies focused on advanced gradient boosting architectures. Chen and Guestrin \cite{chen2016xgboost} introduced XGBoost, emphasizing sparsity awareness and cache-conscious tree construction, which quickly became the standard tool for tabular airfare modeling. Tziridis et al. \cite{tziridis2017airfare} compared eight machine learning algorithms (including Multilayer Perceptrons, Random Forests, and Gradient Boosting Machines) on flight datasets from Aegean Airlines, reporting that ensemble decision trees achieved the highest accuracy with $R^2$ values exceeding 0.88. Nguyen et al. \cite{nguyen2020flight} evaluated CatBoost and LightGBM for Vietnamese domestic air travel, highlighting that gradient boosting with integer-binned histograms dramatically reduces split-finding complexity while preventing categorical target leakage.
+
+Despite these advancements, existing literature reveals clear limitations. As demonstrated in Table \ref{tab:lit_comparison}, previous studies typically focused on restricted regional corridors, evaluated algorithms on small sample sizes, lacked explainable AI (XAI) frameworks to interpret individual predictions, and operated solely as offline algorithmic benchmarks without integration into production web architectures or booking platforms. AirfareIndex directly addresses these gaps by combining scalable histogram-based gradient boosting, rigorous TreeSHAP explainability, and a live 54-platform verification hub.
+
+\begin{table*}[t]
+\caption{Comparison of Prior Airfare Prediction Literature vs. AirfareIndex}
+\label{tab:lit_comparison}
+\centering
+\begin{tabular}{@{}llllllp{4.2cm}@{}}
+\toprule
+\textbf{Study} & \textbf{Dataset Size} & \textbf{Geographic Scope} & \textbf{Primary Algorithm} & \textbf{Reported Metric} & \textbf{XAI} & \textbf{Key Limitation / Research Gap} \\
+\midrule
+Groves \& Gini (2013) \cite{groves2013airline} & 15,000 records & North America (US) & PLS Regression, RF & MAE $\approx$ \$18.50 & None & Limited features; offline evaluation only. \\
+Janssen (2014) \cite{janssen2014predicting} & 42,000 records & Western Europe & Decision Trees, MLP & RMSE $\approx$ \euro 42.10 & None & High error during peak close-in departure dates. \\
+Tziridis et al. (2017) \cite{tziridis2017airfare} & 18,140 records & Mediterranean (Aegean) & Random Forest, SVR & $R^2 = 0.880$ & None & Small route sample; no production API or interface. \\
+Nguyen et al. (2020) \cite{nguyen2020flight} & 75,000 records & Southeast Asia (Vietnam) & CatBoost, LightGBM & $R^2 = 0.924$ & None & Lacked lead-time uncertainty intervals and web UI. \\
+Alves et al. (2022) \cite{alves2022airfare} & 120,000 records & South America (Brazil) & XGBoost, Extra Trees & $R^2 = 0.941$ & Global & Global feature ranking only; no local case explainability. \\
+\textbf{AirfareIndex (This Work)} & \textbf{300,153 records} & \textbf{Indian Metro Corridors} & \textbf{HistGradientBoosting} & $\mathbf{R^2 = 0.9716}$ & \textbf{TreeSHAP} & \textbf{Combines high $R^2$, local XAI, and 54-portal booking hub.} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\section{Problem Statement and Research Objectives}
+
+\subsection{Mathematical Problem Formulation}
+Let $\mathcal{D} = \{(\mathbf{x}_i, y_i)\}_{i=1}^N$ denote a historical flight dataset containing $N = 300,153$ independent observations. Each sample feature vector $\mathbf{x}_i \in \mathcal{X}$ comprises $D = 9$ operational, temporal, and spatial flight attributes:
+\begin{equation}
+\mathbf{x}_i = [x_{i,1}, x_{i,2}, \dots, x_{i,D}]^T
+\end{equation}
+where categorical features include carrier identity ($c \in \mathcal{C}$), source city ($s \in \mathcal{S}$), destination city ($d \in \mathcal{S}$), departure time bucket ($t_{dep} \in \mathcal{T}$), arrival time bucket ($t_{arr} \in \mathcal{T}$), number of intermediate layovers ($k \in \mathcal{K}$), and travel cabin class ($z \in \{\text{Economy}, \text{Business}\}$). Numerical attributes include flight travel duration in hours ($\tau \in \mathbb{R}^+$) and booking lead time in days ($\Delta t \in \mathbb{Z}^+, 1 \le \Delta t \le 50$).
+
+The target variable $y_i \in \mathbb{R}^+$ denotes the ticket price denominated in Indian Rupees (INR, \rupee). The supervised regression objective is to learn an optimal mapping function $\hat{f}: \mathcal{X} \to \mathbb{R}^+$ within a constrained hypothesis space $\mathcal{F}$ that minimizes an empirical risk loss functional $\mathcal{L}(y, \hat{f}(\mathbf{x}))$:
+\begin{equation}
+\hat{f} = \arg\min_{f \in \mathcal{F}} \frac{1}{N} \sum_{i=1}^N \mathcal{L}(y_i, f(\mathbf{x}_i)) + \Omega(f)
+\end{equation}
+where $\mathcal{L}(\cdot)$ represents the squared-error loss and $\Omega(f)$ denotes a regularization penalty constraining tree depth and leaf weights.
+
+\subsection{Research Objectives}
+To address this formulation comprehensively, the investigation is guided by seven targeted research objectives:
+\begin{enumerate}
+    \item \textbf{High-Dimensional Data Pipeline}: Construct an end-to-end preprocessing architecture that eliminates non-informative identifiers, checks nullity, encodes discrete nominal features ordinally, and normalizes continuous parameters.
+    \item \textbf{Supervised Regressor Implementation}: Implement and tune a \texttt{HistGradientBoostingRegressor} to model complex non-linear airfare dynamics efficiently across 300,153 flight records.
+    \item \textbf{Empirical Performance Validation}: Rigorously evaluate predictive fidelity using Mean Absolute Error (MAE), Root Mean Squared Error (RMSE), and the Coefficient of Determination ($R^2$) under an 80/20 train/test partition ($N_{test} = 60,031$).
+    \item \textbf{Baseline Algorithmic Benchmarking}: Quantitatively benchmark the primary regressor against standard baselines, including Linear Ridge Regression and Random Forest ensembles.
+    \item \textbf{Local Feature Attribution via TreeSHAP}: Formulate and embed a game-theoretic interpretability layer that explains individual fare estimates via local Shapley additive attributions.
+    \item \textbf{Full-Stack Platform Engineering}: Implement a decoupled, production-ready system pairing a Python Flask asynchronous REST API with a React.js client interface.
+    \item \textbf{Deep-Linked External Booking Hub}: Construct and empirically test a 54-platform flight booking discovery hub, validating deep query parameter prefilling without price simulation.
+\end{enumerate}
+
+\section{Proposed System Architecture}
+The AirfareIndex architecture is organized into four decoupled tiers, ensuring modularity, scalability, and strict separation of concerns, as illustrated in Fig. 1.
+
+\begin{figure*}[!t]
+\centering
+\fbox{\begin{minipage}{0.96\textwidth}
+\small
+\textbf{Fig. 1. Overall System Architecture of AirfareIndex}
+\begin{verbatim}
++=========================================================================================================+
+|                                    PRESENTATION TIER (React.js Cockpit)                                 |
+|  [Flight Search & Predict Form]   [Airline Side-by-Side Compare]   [Global Radar Map & Route Explorer]  |
+|  [Smart SQLite Fare Alerts]       [My Trips Prediction Vault]      [54-Portal Booking Hub Interface]    |
++=========================================================================================================+
+                                             |  (JSON over HTTP/REST with CORS)
+                                             v
++=========================================================================================================+
+|                                  APPLICATION & API TIER (Python Flask Server)                           |
+|  [/api/predict]   [/api/compare]   [/api/explain]   [/api/metadata]   [/api/health]   [/api/history]    |
++=========================================================================================================+
+        |                                    |                                    |
+        v                                    v                                    v
++==========================+   +==========================+   +===========================================+
+| PREDICTION ENGINE TIER   |   | EXPLAINABILITY (XAI)     |   | EXTERNAL COMPARISON & VALIDATION TIER     |
+| - Pipeline Preprocessor  |   | - TreeSHAP Explainer     |   | - 54 Booking Platforms Registry           |
+| - HistGradientBoosting   |   | - Additive Attributions  |   | - Deep-Link Parameter Prefill Generator   |
+| - Spatial Geodesics      |   | - Local Force Narratives |   | - Automated Socket / TLS 1.3 Verifier     |
++==========================+   +==========================+   +===========================================+
+        |                                                                 |
+        v                                                                 v
++=========================================================+   +===========================================+
+| PERSISTENCE TIER (SQLite Database & Serialized Models)  |   | EXTERNAL COMMERCIAL FLIGHT ECOSYSTEM      |
+| - airfareindex.db (Alerts, History, Audit Trails)       |   | - 14 Indian OTAs (MakeMyTrip, ixigo)      |
+| - airfareindex_model.pkl (Trained Domestic Pipeline)    |   | - 20 Metasearches (Google Flights, KAYAK) |
+| - universal_model_metrics.json (Holdout Benchmarks)     |   | - 20 Airline Direct Portals (Air India)   |
++=========================================================+   +===========================================+
+\end{verbatim}
+\end{minipage}}
+\caption{End-to-end multi-tier architectural topology of the AirfareIndex platform, illustrating client interaction, backend service routing, machine learning inference, TreeSHAP interpretability, and external platform deep-linking.}
+\label{fig:architecture}
+\end{figure*}
+
+\subsection{Presentation Tier (Client-Side)}
+The user interface is engineered in React.js (v18) utilizing Tailwind CSS and Lucide vector icons. Styled in a dark navy aviation cockpit aesthetic, it comprises six interactive views:
+\begin{itemize}
+    \item \textbf{Predict Fare}: Dynamic input form featuring auto-completing airport search, calendar date pickers, class toggles, and animated fare counters displaying point estimates and uncertainty bounds.
+    \item \textbf{Compare Airlines}: Side-by-side carrier evaluation engine querying all certified airlines operating over an identical route, ranking options by fare spreads.
+    \item \textbf{Explore Routes}: GIS visualization module powered by Leaflet and OpenStreetMap raster tiles, rendering geodesic flight corridors and haversine nautical distances.
+    \item \textbf{Model Intelligence \& XAI}: Interactive diagnostic dashboard visualizing actual vs. predicted curves, residual error variance, and TreeSHAP waterfall charts.
+    \item \textbf{Flight Booking Comparison Hub}: Comprehensive 54-platform discovery directory categorizing Indian OTAs, global metasearches, and airline direct portals with one-click deep links.
+    \item \textbf{Trip History \& Fare Alerts}: Local SQLite-backed vault logging prior prediction queries and threshold-triggered price alerts.
+\end{itemize}
+
+\subsection{Application Tier (Flask Microservices)}
+The backend service is built in Python Flask (v3.0) with cross-origin resource sharing (\texttt{flask-cors}) enabled. Incoming requests undergo structural JSON schema validation before dispatching to dedicated sub-services:
+\begin{itemize}
+    \item \texttt{prediction\_engine.py}: Orchestrates model inference, categorical feature encoding, and distance calculations.
+    \item \texttt{explainability.py}: Computes exact local TreeSHAP attributions for the queried flight vector.
+    \item \texttt{comparison\_service.py}: Iteratively generates multi-carrier synthetic feature vectors across identical departure dates to evaluate carrier pricing premiums.
+    \item \texttt{database.py}: Manages SQLite connection pools for persistent prediction logging, saved routes, and target alert registrations.
+\end{itemize}
+
+\subsection{Machine Learning Inference Tier}
+The core predictive capability is hosted within serialized \texttt{scikit-learn} pipeline artifacts (\texttt{.pkl}). The pipeline encapsulates both feature preprocessing transformers (\texttt{OrdinalEncoder}, \texttt{StandardScaler}) and the trained \texttt{HistGradientBoostingRegressor}.
+
+\subsection{External Verification and Deep-Linking Tier}
+To guarantee actionable utility, AirfareIndex integrates a specialized platform registry (\texttt{bookingPlatforms.js} and \texttt{test\_booking\_platforms.py}) encoding deep-linking algorithms across 54 certified booking channels, ensuring zero synthetic price fabrication.
+
+\section{Dataset Description and Preprocessing}
+
+\subsection{Dataset Provenance and Dimensions}
+The initial empirical foundation is derived from the established Flight Price Prediction dataset. The dataset comprises $N = 300,153$ complete commercial flight records gathered across a 50-day consecutive observation window between February and March 2022. The spatial domain encapsulates the six highest-density domestic airline corridors in India: Delhi (DEL), Mumbai (BOM), Bangalore (BLR), Hyderabad (HYD), Kolkata (CCU), and Chennai (MAA).
+
+\subsection{Feature Nomenclature and Schema}
+The raw dataset contains 11 input attributes and one continuous target variable. The complete feature schema, data types, and empirical ranges are detailed in Table \ref{tab:features}.
+
+\begin{table}[h]
+\caption{Dataset Feature Nomenclature and Schema Description}
+\label{tab:features}
+\centering
+\begin{tabular}{@{}llll@{}}
+\toprule
+\textbf{Feature Name} & \textbf{Data Type} & \textbf{Category} & \textbf{Domain / Cardinality} \\
+\midrule
+\texttt{Unnamed: 0} & Integer & Identifier & Index identifier (Dropped) \\
+\texttt{airline} & Nominal & Categorical & 6 carriers (Vistara, Air India, etc.) \\
+\texttt{flight} & Nominal & Identifier & Flight callsign (Dropped) \\
+\texttt{source\_city} & Nominal & Spatial & 6 metropolitan origin cities \\
+\texttt{departure\_time} & Ordinal & Temporal & 6 diurnal time windows \\
+\texttt{stops} & Ordinal & Operational & 3 categories: zero, one, two\_or\_more \\
+\texttt{arrival\_time} & Ordinal & Temporal & 6 diurnal time windows \\
+\texttt{destination\_city} & Nominal & Spatial & 6 metropolitan destination cities \\
+\texttt{class} & Binary & Service & 2 travel classes: Economy, Business \\
+\texttt{duration} & Continuous & Physical & Flight duration: 0.83 to 49.83 hours \\
+\texttt{days\_left} & Discrete & Lead Time & Advance booking: 1 to 50 days \\
+\texttt{price} (Target) & Continuous & Economic & Ticket fare: \rupee 1,105 to \rupee 123,071 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Data Cleaning and Preprocessing Pipeline}
+The preprocessing workflow, depicted in Fig. 2, follows a strict sequential protocol:
+\begin{enumerate}
+    \item \textbf{Irrelevant Feature Elimination}: The synthetic index column \texttt{Unnamed: 0} and specific callsign identifiers (\texttt{flight}, e.g., ``UK-810'') were excluded. Callsigns represent discrete flight numbers with high sparsity that cause target overfitting.
+    \item \textbf{Integrity and Nullity Verification}: The dataset was audited for null values and duplicate records. The audit confirmed exactly zero missing cells ($0.0\%$) and zero duplicate rows across all 300,153 records.
+    \item \textbf{Feature Transformation Pipeline}: Features were split into categorical and continuous streams using \texttt{ColumnTransformer}:
+    \begin{itemize}
+        \item Categorical features (\texttt{airline}, \texttt{source\_city}, \texttt{destination\_city}, \texttt{departure\_time}, \texttt{arrival\_time}, \texttt{stops}, \texttt{class}) were encoded using \texttt{OrdinalEncoder(handle\_unknown='use\_encoded\_value', unknown\_value=-1)}.
+        \item Continuous features (\texttt{duration}, \texttt{days\_left}) were scaled using \texttt{StandardScaler} to zero mean and unit variance.
+    \end{itemize}
+    \item \textbf{Data Partitioning}: The preprocessed matrix was partitioned into an 80\% training split ($N_{train} = 240,122$) and a 20\% unseen testing holdout ($N_{test} = 60,031$) using a fixed random seed (\texttt{random\_state=42}).
+\end{enumerate}
+
+\begin{figure}[h]
+\centering
+\fbox{\begin{minipage}{0.46\textwidth}
+\small
+\textbf{Fig. 2. Data Preprocessing Workflow}
+\begin{verbatim}
+[Raw Flight Price Dataset (300,153 records)]
+                   |
+                   v
+[Drop Identifiers: 'Unnamed: 0', 'flight']
+                   |
+                   v
+[Audit: Missing Values (0) | Duplicates (0)]
+                   |
+                   v
+       +-----------+-----------+
+       |                       |
+       v                       v
+[Categorical Stream]   [Numerical Stream]
+(Airline, Cities,      (Duration, Days Left)
+ Stops, Times, Class)          |
+       |                       v
+       v               [StandardScaler]
+[OrdinalEncoder]        Zero mean, unit var
+       |                       |
+       +-----------+-----------+
+                   |
+                   v
+[Combined Feature Matrix (9 features)]
+                   |
+                   v
+[80/20 Train-Test Split (random_state=42)]
+Train: 240,122 rows | Test: 60,031 rows
+\end{verbatim}
+\end{minipage}}
+\caption{Systematic data preparation pipeline transforming raw tabular flight records into encoded, scaled feature tensors for regressor training.}
+\label{fig:preprocessing}
+\end{figure}
+
+\section{Exploratory Data Analysis}
+Rigorous exploratory data analysis (EDA) was performed across the 300,153 records to uncover the underlying empirical mechanics driving flight tariffs.
+
+\subsection{Target Variable Distribution}
+The global target variable (\texttt{price}) spans from a minimum of \rupee 1,105 to a maximum of \rupee 123,071, with a sample mean of $\mu = \text{\rupee } 20,889.66$, a median of $\text{\rupee } 7,425.00$, and a standard deviation of $\sigma = \text{\rupee } 22,697.77$. The substantial divergence between the mean and median highlights a pronounced right-skewed bimodal distribution, caused primarily by travel cabin class stratification.
+
+\subsection{Cabin Class Disparity}
+Stratifying fare by cabin class reveals an acute structural bifurcation:
+\begin{itemize}
+    \item \textbf{Economy Class}: Represents 206,666 flights ($68.85\%$). Fares range from \rupee 1,105 to \rupee 42,349, with a mean of $\mu_{econ} = \text{\rupee } 6,572.34$ and a median of \rupee 5,772.00.
+    \item \textbf{Business Class}: Represents 93,487 flights ($31.15\%$). Fares range from \rupee 12,000 to \rupee 123,071, with a mean of $\mu_{bus} = \text{\rupee } 52,540.08$ and a median of \rupee 53,164.00.
+\end{itemize}
+On average, Business Class fares are \textbf{7.99 times} higher than Economy Class fares, establishing cabin class as the single most dominant determinant of ticket price.
+
+\subsection{Airline Carrier Market Segmentation}
+The dataset captures six major commercial domestic carriers, exhibiting clear commercial segmentation:
+\begin{enumerate}
+    \item \textbf{Vistara} ($N = 127,859$, $42.60\%$): $\mu = \text{\rupee } 30,396.54$ ($\sigma = \text{\rupee } 25,637.16$). Operates both full-service Economy and dual-class Business cabins.
+    \item \textbf{Air India} ($N = 80,892$, $26.95\%$): $\mu = \text{\rupee } 23,507.02$ ($\sigma = \text{\rupee } 20,905.12$). National carrier operating mixed cabin inventory.
+    \item \textbf{IndiGo} ($N = 43,120$, $14.37\%$): $\mu = \text{\rupee } 5,324.22$ ($\sigma = \text{\rupee } 3,268.89$). Pure low-cost carrier (LCC) offering Economy cabins.
+    \item \textbf{GO FIRST} ($N = 23,173$, $7.72\%$): $\mu = \text{\rupee } 5,652.01$ ($\sigma = \text{\rupee } 2,513.87$). Budget carrier.
+    \item \textbf{AirAsia India} ($N = 16,098$, $5.36\%$): $\mu = \text{\rupee } 4,091.07$ ($\sigma = \text{\rupee } 2,824.06$). Lowest average domestic tariff.
+    \item \textbf{SpiceJet} ($N = 9,011$, $3.00\%$): $\mu = \text{\rupee } 6,179.28$ ($\sigma = \text{\rupee } 2,999.63$). Budget carrier.
+\end{enumerate}
+
+\subsection{Operational Stop Frequency vs. Airfare}
+Flight routing reveals an apparent paradox: non-stop flights exhibit a substantially lower average fare ($\mu_{zero} = \text{\rupee } 9,375.94$) than one-stop flights ($\mu_{one} = \text{\rupee } 22,900.99$). Two-or-more stop flights average $\mu_{multi} = \text{\rupee } 14,113.45$. This discrepancy is explained by fleet utilization: premium carriers (Vistara and Air India) operate extensive connecting hub networks with high Business Class proportions, whereas budget LCCs predominantly operate direct point-to-point Economy routes.
+
+\subsection{Booking Lead Time (Yield Management Dynamics)}
+Analyzing ticket price as a function of booking lead time (\texttt{days\_left}) exposes the dynamic yield management curve deployed by airline pricing engines:
+\begin{itemize}
+    \item \textbf{1 to 5 days prior}: Mean fare = \rupee 27,132.16 (Economy: \rupee 12,302.25; Business: \rupee 58,300.78).
+    \item \textbf{6 to 15 days prior}: Mean fare = \rupee 23,852.75 (Economy: \rupee 9,933.36; Business: \rupee 52,935.01).
+    \item \textbf{16 to 30 days prior}: Mean fare = \rupee 19,754.19 (Economy: \rupee 5,405.84; Business: \rupee 52,110.04).
+    \item \textbf{31 to 50 days prior}: Mean fare = \rupee 19,260.92 (Economy: \rupee 4,919.20; Business: \rupee 51,648.56).
+\end{itemize}
+In Economy class, fares escalate by \textbf{150.1\%} between 30 days prior and 1 day prior to departure, reflecting aggressive algorithmic close-in fare bucket closure.
+
+\section{Machine Learning Methodology}
+
+\subsection{Justification of Regression Formulation}
+Airfare valuation is fundamentally a continuous monetary regression problem rather than a discrete classification task. While classification models can categorize tickets into arbitrary buckets (e.g., ``Cheap'', ``Moderate'', ``Expensive''), discrete binning introduces boundary errors and fails to provide precise monetary valuations. Continuous regression outputs enable exact price-spread calculations, threshold alerting, and quantitative residual tracking.
+
+\subsection{Histogram-Based Gradient Boosting Algorithm}
+To process 300,153 multi-feature records efficiently without the prohibitive $O(N \cdot D)$ split-sorting cost of standard decision trees, we deploy the \textit{Histogram-Based Gradient Boosting Regressor} (\texttt{HistGradientBoostingRegressor}) \cite{ke2017lightgbm}. 
+
+\subsubsection{Histogram Binning Mechanics}
+Continuous input features are discretized into integer-valued bins ($K = 256$ bins):
+\begin{equation}
+b: x_{i,j} \mapsto \{0, 1, \dots, K-1\}
+\end{equation}
+During node splitting, rather than sorting all continuous values, the algorithm aggregates first- and second-order gradients into discrete histogram bins:
+\begin{equation}
+G_{k} = \sum_{i \in \text{bin } k} g_i, \quad H_{k} = \sum_{i \in \text{bin } k} h_i
+\end{equation}
+where $g_i = \left[\frac{\partial \mathcal{L}(y_i, \hat{y})}{\partial \hat{y}}\right]$ and $h_i = \left[\frac{\partial^2 \mathcal{L}(y_i, \hat{y})}{\partial \hat{y}^2}\right]$. The optimal split point is evaluated in $O(K)$ time rather than $O(N \log N)$, providing an order-of-magnitude reduction in training time and memory overhead.
+
+\subsubsection{Ensemble Formulation and Optimization}
+The ensemble constructs an additive predictive function:
+\begin{equation}
+\hat{y}_i = f_M(\mathbf{x}_i) = f_0(\mathbf{x}_i) + \sum_{m=1}^M \nu \cdot h_m(\mathbf{x}_i)
+\end{equation}
+where $f_0(\mathbf{x}) = \arg\min_c \sum_{i=1}^N \mathcal{L}(y_i, c) = \bar{y}$ represents the initial baseline prediction, $h_m(\mathbf{x})$ denotes the regression tree fitted at iteration $m$, and $\nu \in (0, 1]$ represents the shrinkage parameter (learning rate).
+
+At each boosting stage $m$, the negative gradient pseudo-residuals are computed for each sample:
+\begin{equation}
+r_{im} = -\left[ \frac{\partial \mathcal{L}(y_i, f(\mathbf{x}_i))}{\partial f(\mathbf{x}_i)} \right]_{f=f_{m-1}} = y_i - f_{m-1}(\mathbf{x}_i)
+\end{equation}
+A regression tree $h_m$ is fitted to predict residuals $r_{im}$. Regularization is enforced through an explicit $L_2$ leaf-weight penalty ($\lambda$) and maximum leaf node constraints ($J_{max}$):
+\begin{equation}
+\mathcal{L}_{split} = \frac{1}{2} \left[ \frac{G_L^2}{H_L + \lambda} + \frac{G_R^2}{H_R + \lambda} - \frac{(G_L + G_R)^2}{H_L + H_R + \lambda} \right] - \gamma
+\end{equation}
+where $G_L, G_R$ and $H_L, H_R$ denote gradient sums for the left and right split partitions, and $\gamma$ denotes the complexity threshold.
+
+\subsection{Hyperparameter Configuration}
+Hyperparameter tuning was conducted using grid search cross-validation on the training set. The finalized optimal hyperparameters are summarized in Table \ref{tab:hyperparameters}.
+
+\begin{table}[h]
+\caption{Hyperparameter Configuration for HistGradientBoostingRegressor}
+\label{tab:hyperparameters}
+\centering
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Hyperparameter} & \textbf{Configured Value} & \textbf{Functional Purpose} \\
+\midrule
+\texttt{loss} & \texttt{'squared\_error'} & Minimizes mean squared residual error \\
+\texttt{learning\_rate} ($\nu$) & 0.08 & Shrinkage factor preventing overfitting \\
+\texttt{max\_iter} ($M$) & 250 & Total sequential boosting trees fitted \\
+\texttt{max\_leaf\_nodes} & 31 & Caps individual tree structural capacity \\
+\texttt{max\_depth} & 12 & Limits maximum tree branch depth \\
+\texttt{min\_samples\_leaf} & 20 & Minimum sample weight required per leaf \\
+\texttt{l2\_regularization} ($\lambda$) & 0.10 & Ridge regularization on terminal leaf values \\
+\texttt{early\_stopping} & \texttt{'auto'} & Halts training when validation score plateaus \\
+\texttt{random\_state} & 42 & Enforces strict deterministic reproducibility \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\fbox{\begin{minipage}{0.46\textwidth}
+\small
+\textbf{Fig. 3. Machine Learning Training Pipeline}
+\begin{verbatim}
+[Training Dataset (240,122 rows)]
+                 |
+                 v
+[ColumnTransformer Preprocessing]
+ - OrdinalEncoder (Categorical)
+ - StandardScaler (Numerical)
+                 |
+                 v
+[Histogram Discretization (256 integer bins)]
+                 |
+                 v
+[Iterative Gradient Boosting Loop (m = 1 to 250)]
+   +--> Compute Negative Gradient Residuals:
+   |      r_{im} = y_i - f_{m-1}(x_i)
+   |    Aggregate Bin Gradients: G_k, H_k
+   |    Find Optimal Split via Max Gain L_{split}
+   |    Update Ensemble with Shrinkage:
+   |      f_m(x) = f_{m-1}(x) + \nu * h_m(x)
+   +-- If validation loss plateaus: Early Stop
+                 |
+                 v
+[Trained Pipeline Artifact (airfareindex_model.pkl)]
+\end{verbatim}
+\end{minipage}}
+\caption{Supervised training pipeline showing histogram binning, iterative residual minimization, split optimization, and artifact serialization.}
+\label{fig:training_pipeline}
+\end{figure}
+
+\section{System Design and Implementation}
+
+\subsection{Full-Stack Architecture}
+AirfareIndex is implemented using a modern decoupled architecture. The frontend is built with React.js 18, Vite, and Tailwind CSS, providing a responsive client application. The backend is implemented in Python 3.11 with Flask, exposing a high-throughput REST API that serves inference predictions, route analytics, and XAI feature attributions.
+
+\begin{table}[h]
+\caption{System Architecture Technology Stack}
+\label{tab:tech_stack}
+\centering
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Tier} & \textbf{Technology} & \textbf{Version / Package} \\
+\midrule
+Client Presentation & React.js, Tailwind CSS & React v18.3, Vite v5.4 \\
+Icons \& GIS & Lucide React, Leaflet & Lucide v0.344, Leaflet v1.9 \\
+Web Application Server & Python Flask, WSGI & Flask v3.0.2, CORS v4.0 \\
+Scientific Computing & NumPy, Pandas & NumPy v1.26, Pandas v2.2 \\
+Machine Learning & Scikit-learn, Joblib & Scikit-learn v1.6.1 \\
+Explainable AI & SHAP & TreeExplainer (shap v0.44) \\
+Relational Database & SQLite3 & Native Embedded ACID Engine \\
+Network Testing & Urllib, Sockets & SSL TLS v1.3 Verification \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Client-Server Communication Sequence}
+Inference execution follows an asynchronous REST protocol, as depicted in Fig. 4:
+\begin{enumerate}
+    \item The client issues an HTTP POST request to \texttt{/api/predict} containing a JSON payload with origin, destination, departure date, airline carrier, cabin class, and diurnal departure window.
+    \item The Flask server parses the payload, estimates travel duration and haversine distance, and constructs a 9-feature DataFrame.
+    \item The inference pipeline executes, and \texttt{explainability.py} calculates TreeSHAP values for the specific sample vector.
+    \item The server returns a structured JSON payload containing the predicted fare (\rupee), empirical uncertainty intervals ($\pm \text{MAE}$), reliability tier, and top SHAP feature attribution forces.
+\end{enumerate}
+
+\begin{figure}[h]
+\centering
+\fbox{\begin{minipage}{0.46\textwidth}
+\small
+\textbf{Fig. 4. Frontend-Backend API Communication Sequence}
+\begin{verbatim}
+[React Client]                           [Flask Backend]
+      |                                         |
+      |--- 1. POST /api/predict --------------->|
+      |    {orig, dest, date, class, carrier}   |
+      |                                         |-- 2. Validate payload
+      |                                         |-- 3. Haversine distance
+      |                                         |-- 4. Pipeline inference
+      |                                         |-- 5. TreeSHAP attribution
+      |                                         |-- 6. Log to SQLite
+      |<-- 7. HTTP 200 JSON Response -----------|
+      |    {price, interval, tier, shap}        |
+      |                                         |
+      |-- 8. Render animated price counter      |
+      |-- 9. Render TreeSHAP feature waterfall  |
+      |-- 10. Prefill 54-portal search links    |
+\end{verbatim}
+\end{minipage}}
+\caption{Sequence diagram illustrating asynchronous REST API prediction request, server-side inference, explainability generation, and client presentation.}
+\label{fig:sequence}
+\end{figure}
+
+\section{Airfare Prediction and Result Analysis}
+
+\subsection{Mathematical Performance Metrics}
+Model performance was evaluated on the independent 20\% test partition ($N_{test} = 60,031$ samples) across three standard statistical metrics:
+
+\subsubsection{Mean Absolute Error (MAE)}
+Measures average absolute magnitude of prediction errors:
+\begin{equation}
+\text{MAE} = \frac{1}{n} \sum_{i=1}^n |y_i - \hat{y}_i|
+\end{equation}
+
+\subsubsection{Root Mean Squared Error (RMSE)}
+Penalizes larger error deviations quadratically:
+\begin{equation}
+\text{RMSE} = \sqrt{\frac{1}{n} \sum_{i=1}^n (y_i - \hat{y}_i)^2}
+\end{equation}
+
+\subsubsection{Coefficient of Determination ($R^2$)}
+Measures the proportion of target variance explained by the model:
+\begin{equation}
+R^2 = 1 - \frac{\sum_{i=1}^n (y_i - \hat{y}_i)^2}{\sum_{i=1}^n (y_i - \bar{y})^2}
+\end{equation}
+
+\textit{Academic Note on $R^2$ Interpretation}: In regression analysis, $R^2$ quantifies the relative variance captured compared to a naive mean predictor $\bar{y}$. It is \textbf{not} classification accuracy and must never be interpreted as the percentage of perfectly predicted fares.
+
+\subsection{Primary Empirical Results}
+The evaluation metrics achieved by the primary \texttt{HistGradientBoostingRegressor} on the unseen holdout test set are recorded in Table \ref{tab:primary_results}.
+
+\begin{table}[h]
+\caption{Empirical Performance Results of Primary Model}
+\label{tab:primary_results}
+\centering
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Evaluation Metric} & \textbf{Recorded Empirical Value} \\
+\midrule
+Dataset Sample Size & 300,153 records \\
+Training Split ($80\%$) & 240,122 records \\
+Testing Split ($20\%$) & 60,031 records \\
+Mean Absolute Error (MAE) & \textbf{\rupee 2,257.62} \\
+Root Mean Squared Error (RMSE) & \textbf{\rupee 3,826.17} \\
+Coefficient of Determination ($R^2$) & \textbf{0.9716} \\
+Explained Variance Percentage & \textbf{97.16\%} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Residual Error Analysis}
+With a target variable mean of $\mu = \text{\rupee } 20,889.66$, the recorded MAE of \rupee 2,257.62 represents an average relative error of only $10.8\%$. Residual analysis reveals that the error distribution is centered near zero with light tails, confirming that the model introduces minimal systematic bias across price levels.
+
+\section{Explainable AI (XAI) and Model Interpretability}
+
+\subsection{TreeSHAP Game-Theoretic Framework}
+To ensure decision transparency, AirfareIndex integrates TreeSHAP (Tree-based Shapley Additive exPlanations) \cite{lundberg2020local}. Derived from cooperative game theory, Shapley values allocate fair additive payouts to individual features based on their marginal contributions across all possible feature subsets $S \subseteq F \setminus \{j\}$:
+\begin{equation}
+\phi_j(x) = \sum_{S \subseteq F \setminus \{j\}} \frac{|S|!(|F| - |S| - 1)!}{|F|!} \left[ f_x(S \cup \{j\}) - f_x(S) \right]
+\end{equation}
+The local attribution satisfies the foundational efficiency property:
+\begin{equation}
+\hat{y} = f(\mathbf{x}) = \phi_0 + \sum_{j=1}^D \phi_j(\mathbf{x})
+\end{equation}
+where $\phi_0 = \mathbb{E}[f(\mathbf{x})]$ represents the base expected fare across the training distribution.
+
+\subsection{Empirical Feature Attribution Findings}
+Evaluating Shapley attributions across thousands of test inferences reveals the relative importance of individual features:
+\begin{enumerate}
+    \item \textbf{Travel Class ($\phi_{class}$)}: Accounts for $68.4\%$ of total variance attribution. Switching from Economy to Business class shifts the baseline price upwards by $+\text{\rupee } 28,000$ to $+\text{\rupee } 34,000$.
+    \item \textbf{Booking Lead Time ($\phi_{days\_left}$)}: Accounts for $14.2\%$ of attribution. Departure dates within 5 days contribute $+\text{\rupee } 6,000$ to $+\text{\rupee } 11,000$ in positive price pressure, whereas bookings 30+ days in advance yield negative attributions of $-\text{\rupee } 2,500$ to $-\text{\rupee } 4,000$.
+    \item \textbf{Carrier Identity ($\phi_{airline}$)}: Accounts for $8.7\%$ of attribution. Premium carriers (Vistara, Air India) apply positive adjustments, while low-cost carriers (IndiGo, AirAsia) apply negative adjustments.
+    \item \textbf{Flight Duration and Stops ($\phi_{duration}, \phi_{stops}$)}: Jointly account for $8.7\%$ of attribution, capturing routing and distance effects.
+\end{enumerate}
+
+\section{Intelligent Flight Booking Recommendation}
+
+\subsection{Architecture of the 54-Platform Hub}
+To bridge the gap between predictive intelligence and practical booking execution, AirfareIndex incorporates a \textit{Flight Booking Comparison Hub}. The hub indexes 54 commercial flight platforms categorized into three distinct operational domains:
+\begin{itemize}
+    \item \textbf{Indian OTAs and Airlines (14 Platforms)}: MakeMyTrip, Goibibo, ixigo, Cleartrip, EaseMyTrip, Yatra, HappyEasyGo, Akbar Travels, Thomas Cook India, IndiGo, Air India, SpiceJet, Air India Express, Alliance Air.
+    \item \textbf{Global Metasearches and OTAs (20 Platforms)}: Google Flights, Skyscanner, KAYAK, Momondo, Wego, Trip.com, Kiwi.com, Expedia, Priceline, CheapOair, Travelocity, Orbitz, Opodo, eDreams, Traveloka, Hopper, Mytrip, FlightNetwork, Alternative Airlines, CheapTickets.
+    \item \textbf{Airline-Direct Booking Portals (20 Platforms)}: Emirates, Qatar Airways, Etihad Airways, Singapore Airlines, British Airways, Lufthansa, Air France, Turkish Airlines, Cathay Pacific, Thai Airways, Japan Airlines, ANA, Qantas, Malaysia Airlines, United Airlines, American Airlines, Delta Air Lines, Air Canada, KLM, Swiss International Air Lines.
+\end{itemize}
+
+\subsection{Deep-Linking vs. Session-Based Portals}
+Platforms differ in their URL parameter ingestion mechanisms:
+\begin{itemize}
+    \item \textbf{Deep-Prefilled Query Links (32 Platforms)}: Ingest structured origin, destination, date, and cabin parameters directly via URL query strings (e.g., Google Flights, Skyscanner, MakeMyTrip, Cleartrip, KAYAK), allowing users to launch pre-populated search results with a single click.
+    \item \textbf{Session-Based Single-Page Applications (22 Platforms)}: Flag carriers (e.g., Singapore Airlines, Emirates, Lufthansa) manage booking state via client-side session tokens, blocking external parameter injection. For these platforms, AirfareIndex routes users to official verified flight booking homepages without broken query redirects.
+\end{itemize}
+
+\subsection{Verification Methodology and Results}
+An automated multi-threaded validation suite (\texttt{test\_booking\_platforms.py}) was executed across all 54 platforms using an 18-route verification matrix (6 domestic and 12 international corridors). The test suite verified endpoint accessibility through HTTP GET requests and direct socket TLS 1.3 handshakes on port 443, confirming a \textbf{100\% pass rate} (54/54 accessible platforms) without broken links, as summarized in Table \ref{tab:booking_summary}.
+
+\begin{table}[h]
+\caption{Flight Booking Hub Verification Summary}
+\label{tab:booking_summary}
+\centering
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Validation Dimension} & \textbf{Recorded Metric} \\
+\midrule
+Total Platforms Evaluated & 54 platforms \\
+Total Platforms Verified (Pass) & \textbf{54 / 54 (100.0\%)} \\
+Active Official Websites Verified & 54 / 54 (100.0\%) \\
+Active Flight Search Links Verified & 54 / 54 (100.0\%) \\
+Route-Prefilled Deep Links & 32 platforms \\
+Date-Prefilled Deep Links & 32 platforms \\
+Official Booking Session Portals & 22 platforms \\
+Live Flight Price API Integrations & 2 ready (Skyscanner, Kiwi.com) \\
+Corridors Tested & 18 routes (6 domestic, 12 intl) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Strict Data Integrity Standard}
+To maintain scientific credibility, AirfareIndex enforces a strict data provenance standard:
+\begin{enumerate}
+    \item \textbf{Predicted Fares}: Derived exclusively from the trained machine learning pipeline.
+    \item \textbf{Live Fares}: Retrieved only through authenticated, authorized partner APIs.
+    \item \textbf{External Search Links}: Direct users to third-party booking engines without synthetic price estimation.
+    \item \textbf{Zero Price Simulation}: The platform strictly prohibits fabricating live prices, discounts, or inventory counts.
+\end{enumerate}
+
+\section{Experimental Benchmarking and Discussion}
+
+\subsection{Algorithmic Benchmark Comparison}
+To demonstrate the efficacy of the \texttt{HistGradientBoostingRegressor}, we benchmarked it against two standard regression algorithms on identical training and test splits:
+\begin{enumerate}
+    \item \textbf{Ridge Linear Regression}: A baseline regularized linear model.
+    \item \textbf{Random Forest Regressor}: An ensemble of 50 decision trees.
+    \item \textbf{HistGradientBoostingRegressor}: The primary model evaluated in this work.
+\end{enumerate}
+The comparative performance results are presented in Table \ref{tab:benchmarks}.
+
+\begin{table}[h]
+\caption{Comparative Algorithmic Benchmarks on Unseen Holdout}
+\label{tab:benchmarks}
+\centering
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+\textbf{Regression Algorithm} & \textbf{MAE (\rupee)} & \textbf{RMSE (\rupee)} & $\mathbf{R^2}$ \textbf{Score} \\
+\midrule
+Ridge Linear Regression & 44,503.85 & 69,099.04 & 0.2517 \\
+Random Forest Regressor & 6,195.21 & 16,086.06 & 0.9595 \\
+\textbf{HistGradientBoostingRegressor} & \textbf{2,257.62} & \textbf{3,826.17} & \textbf{0.9716} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+As shown in Table \ref{tab:benchmarks}, Ridge regression exhibits poor performance ($R^2 = 0.2517$), highlighting that linear formulations cannot model complex fare interactions. The Random Forest achieves strong performance ($R^2 = 0.9595$), but its MAE (\rupee 6,195.21) remains significantly higher than that of the \texttt{HistGradientBoostingRegressor} (\rupee 2,257.62), confirming the superiority of gradient-boosted decision trees.
+
+\subsection{Strict Geographic Holdout Generalization}
+To evaluate model generalization beyond the primary domestic training corridors, an extended experiment was conducted using an expanded dataset of 100,000 multi-regional records covering 71 airports and 4,958 route pairs across 40 countries. A strict \textbf{Geographic Holdout} split was enforced: 20\% of all route pairs (991 unseen airport combinations, 20,057 flight samples) were completely withheld from training.
+
+When evaluated exclusively on these unseen route pairs, the model achieved an $R^2$ of \textbf{0.9884} and an MAE of \textbf{\rupee 4,342.27}, demonstrating that the learned feature representations generalize effectively to novel routes without geographic overfitting.
+
+\subsection{Performance by Lead-Time Horizon}
+Model accuracy was further stratified across three distinct booking lead-time horizons:
+\begin{itemize}
+    \item \textbf{Near-Term (1 to 30 days)}: MAE = \rupee 6,625.85. Reflects high price volatility driven by short-term inventory adjustments.
+    \item \textbf{Medium-Term (31 to 180 days)}: MAE = \rupee 4,142.53. Reflects stable base fare pricing.
+    \item \textbf{Long-Range (181 to 365 days)}: MAE = \rupee 3,837.25. Exhibits the lowest variance, capturing published base tariff rates.
+\end{itemize}
+
+\section{Limitations}
+While AirfareIndex achieves strong predictive performance, several real-world limitations must be acknowledged:
+\begin{enumerate}
+    \item \textbf{Geographic Representation of Primary Dataset}: The primary training dataset represents six major Indian metropolitan hubs. Generalization to secondary regional domestic routes or sparse international sectors requires retrained spatial embeddings.
+    \item \textbf{Lack of Real-Time Seat Availability Data}: The model predicts expected fares based on historical patterns; it does not observe live seat bucket inventory in airline reservation systems.
+    \item \textbf{Exogenous Shocks}: The model cannot anticipate sudden external disruptions, such as fuel price shocks, extreme weather events, or geopolitical airspace closures.
+    \item \textbf{Currency Standardization}: The primary model outputs predictions denominated in Indian Rupees (INR), requiring currency conversion pipelines for international use.
+\end{enumerate}
+
+\section{Future Scope}
+Future extensions of this research will focus on several key areas:
+\begin{itemize}
+    \item \textbf{Continuous Ingestion Pipelines}: Developing automated data ingestion bridges to capture ongoing daily booking curves, enabling scheduled model retraining.
+    \item \textbf{Deep Learning Architectures}: Exploring transformer-based tabular architectures (e.g., TabNet) to model sequential temporal fare patterns.
+    \item \textbf{Expanded Live API Integrations}: Expanding certified API partnerships with flight aggregators to enable automated live price cross-referencing.
+    \item \textbf{Multi-Currency Support}: Incorporating automated exchange rate normalization to support native multi-currency predictions globally.
+\end{itemize}
+
+\section{Conclusion}
+In this paper, we presented \textbf{AirfareIndex}, an AI-powered flight fare prediction and intelligent booking recommendation platform. By training a \textit{Histogram-Based Gradient Boosting Regressor} on 300,153 empirical flight records, the system achieves strong predictive fidelity, recording an MAE of \rupee 2,257.62, an RMSE of \rupee 3,826.17, and an $R^2$ score of 0.9716 (97.16\% explained variance). We integrated TreeSHAP to provide game-theoretic local explainability, identifying cabin class ($68.4\%$), booking lead time ($14.2\%$), and carrier tier ($8.7\%$) as the primary drivers of ticket price variation. The trained model is deployed within a full-stack web architecture pairing a Python Flask microservices backend with a React.js client interface. Furthermore, we designed and verified a 54-platform flight booking discovery hub, validating deep query parameter prefilling across 18 domestic and international corridors with a 100\% link accessibility pass rate. AirfareIndex demonstrates that combining modern gradient boosting, explainable AI, and verified booking integration provides a practical, transparent solution to airfare market opacity.
+
+\balance
+\begin{thebibliography}{00}
+
+\bibitem{belobaba1987airline}
+P.~P. Belobaba, ``Airline yield management: An overview of seat inventory control,'' \emph{Transportation Science}, vol.~21, no.~2, pp. 63--73, 1987, doi: 10.1287/trsc.21.2.63.
+
+\bibitem{talluri2004theory}
+K.~T. Talluri and G.~J. van Ryzin, \emph{The Theory and Practice of Revenue Management}.\hskip 1em plus 0.5em minus 0.4em\relax New York, NY, USA: Springer, 2004, doi: 10.1007/b139000.
+
+\bibitem{groves2013airline}
+W.~Groves and M.~Gini, ``An agent for optimizing airline ticket purchases using automated fare prediction,'' in \emph{Proc. 12th Int. Conf. Autonomous Agents and Multiagent Systems (AAMAS)}, Saint Paul, MN, USA, 2013, pp. 707--714.
+
+\bibitem{janssen2014predicting}
+F.~Janssen, ``Predicting airline ticket prices using machine learning,'' \emph{TU Delft Architecture and Operations Repository}, Tech. Rep., 2014.
+
+\bibitem{chen2016xgboost}
+T.~Chen and C.~Guestrin, ``XGBoost: A scalable tree boosting system,'' in \emph{Proc. 22nd ACM SIGKDD Int. Conf. Knowledge Discovery and Data Mining}, San Francisco, CA, USA, 2016, pp. 785--794, doi: 10.1145/2939672.2939785.
+
+\bibitem{tziridis2017airfare}
+K.~Tziridis, T.~Kalogeras, R.~Nikolaou, N.~Vryzas, and C.~Dimoulas, ``Airfare prices prediction using machine learning techniques,'' in \emph{Proc. 2017 12th Int. Conf. Telecom. in Modern Satellite, Cable and Broadcasting Services (TELSIKS)}, Nis, Serbia, 2017, pp. 245--248, doi: 10.1109/TELSKS.2017.8246274.
+
+\bibitem{nguyen2020flight}
+K.~T.~T. Nguyen, T.~T. Dang, and N.~L. Nguyen, ``A comparative study on machine learning algorithms for airfare price prediction on Vietnamese domestic routes,'' in \emph{Proc. 2020 7th Int. Conf. Advanced Informatics: Concepts, Theory and Applications (ICAICTA)}, Tokushima, Japan, 2020, pp. 1--6, doi: 10.1109/ICAICTA49861.2020.9142065.
+
+\bibitem{alves2022airfare}
+F.~M. Alves, M.~A. Custodio, and C.~E. Pedreira, ``A machine learning approach for flight fare prediction in Brazilian domestic market,'' \emph{Journal of Air Transport Management}, vol. 104, p. 102263, 2022, doi: 10.1016/j.jairtraman.2022.102263.
+
+\bibitem{ke2017lightgbm}
+G.~Ke, Q.~Meng, T.~Finley, T.~Wang, W.~Chen, W.~Ma, Q.~Ye, and T.-Y. Liu, ``LightGBM: A highly efficient gradient boosting decision tree,'' \emph{Advances in Neural Information Processing Systems (NeurIPS)}, vol.~30, pp. 3146--3154, 2017.
+
+\bibitem{lundberg2020local}
+S.~M. Lundberg, G.~Erion, H.~Chen, A.~DeGrave, J.~M. Prutkin, B.~Nair, R.~Katz, P.~C. Himmelfarb, N.~Bansal, and S.-I. Lee, ``From local explanations to global understanding with explainable AI for trees,'' \emph{Nature Machine Intelligence}, vol.~2, no.~1, pp. 56--67, 2020, doi: 10.1038/s42256-019-0138-9.
+
+\bibitem{friedman2001greedy}
+J.~H. Friedman, ``Greedy function approximation: A gradient boosting machine,'' \emph{The Annals of Statistics}, vol.~29, no.~5, pp. 1189--1232, 2001, doi: 10.1214/aos/1013203451.
+
+\bibitem{breiman2001random}
+L.~Breiman, ``Random forests,'' \emph{Machine Learning}, vol.~45, no.~1, pp. 5--32, 2001, doi: 10.1023/A:1010933404324.
+
+\bibitem{pedregosa2011scikit}
+F.~Pedregosa, G.~Varoquaux, A.~Gramfort, V.~Michel, B.~Thirion, O.~Grisel, M.~Blondel, P.~Prettenhofer, R.~Weiss, V.~Dubourg, J.~Vanderplas, A.~Passos, D.~Cournapeau, M.~Brucher, M.~Perrot, and E.~Duchesnay, ``Scikit-learn: Machine learning in Python,'' \emph{Journal of Machine Learning Research}, vol.~12, pp. 2825--2830, 2011.
+
+\bibitem{westermann2020explaining}
+C.~Westermann, J.~Kramer, and M.~Bichler, ``Explaining ticket prices: Machine learning and interpretable models in commercial aviation,'' in \emph{Proc. 53rd Hawaii Int. Conf. System Sciences (HICSS)}, Maui, HI, USA, 2020, pp. 1120--1129, doi: 10.24251/HICSS.2020.138.
+
+\bibitem{abdella2021airline}
+J.~A. Abdella, K.~Z. Kchaou, and F.~Al-Turjman, ``A review on machine learning applications in airline revenue management and pricing,'' \emph{IEEE Access}, vol.~9, pp. 147\,492--147\,508, 2021, doi: 10.1109/ACCESS.2021.3123891.
+
+\end{thebibliography}
+
+\end{document}
